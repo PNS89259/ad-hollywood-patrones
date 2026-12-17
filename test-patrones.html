@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test de patrones de diseño · Hollywood</title>
+<style>
+:root{
+  --violet:#c05cf0; --violet-dark:#a021c4; --violet-soft:#f9e8ff; --navy:#4d0f63;
+  --bg:#fcf3fd; --card:#ffffff; --text:#2b1233; --muted:#7f5f8a; --border:#efd3f4;
+  --ok:#1f9d57; --ok-bg:#e3f7ea; --ko:#c62828; --ko-bg:#fdeaea; --skip:#7f5f8a; --skip-bg:#f6ecf8; --code-bg:#f8ecfb;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1f0b27; --card:#2b1236; --text:#f8e8fb; --muted:#d3a9dd; --border:#5c2a6e;
+    --violet-soft:#40194f; --ok-bg:#133a22; --ko-bg:#3a1616; --skip-bg:#37223f; --code-bg:#3b1a4b; --navy:#e58cf7;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:20px 16px 16px}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) header{background:#3b0f4d} }
+header h1{margin:0 0 4px;font-size:1.5rem}
+header p{margin:0;color:#f6d8ff;font-size:.92rem}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+.bar{position:sticky;top:0;z-index:5;background:var(--violet);color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 16px}
+.bar .progress{flex:1 1 160px;height:8px;background:rgba(255,255,255,.3);border-radius:4px;overflow:hidden;min-width:120px}
+.bar .progress i{display:block;height:100%;background:#fff;width:0;transition:width .3s}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0}
+.controls label{font-size:.9rem;color:var(--muted)}
+select,button{font:inherit}
+select{padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)}
+.btn{background:var(--violet-dark);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.12)}
+.btn.secondary{background:transparent;color:var(--violet-dark);border:2px solid var(--violet-dark)}
+.btn.big{font-size:1.1rem;padding:14px 22px;width:100%}
+.info{background:var(--violet-soft);border-left:4px solid var(--violet);padding:10px 14px;border-radius:8px;font-size:.92rem}
+.q{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;margin:16px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.q.ok{border-color:var(--ok)} .q.ko{border-color:var(--ko)} .q.skipped{border-color:var(--skip);border-style:dashed}
+.qhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.num{background:var(--navy);color:#fff;border-radius:8px;padding:2px 9px;font-weight:700;font-size:.85rem}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .num{color:#3b0f4d} }
+.chip{background:var(--violet-soft);color:var(--violet-dark);border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:600}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .chip{color:var(--violet)} }
+.qtext{font-weight:600;margin:4px 0 10px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--border);border-radius:10px;margin:7px 0;cursor:pointer;transition:background .15s}
+.opt:hover{background:var(--violet-soft)}
+.opt input{margin-top:4px;accent-color:var(--violet-dark);width:18px;height:18px;flex:none}
+.opt.correct{background:var(--ok-bg);border-color:var(--ok)}
+.opt.wrong{background:var(--ko-bg);border-color:var(--ko)}
+.locked .opt{cursor:default} .locked .opt:hover{background:inherit}
+.locked .opt.correct:hover{background:var(--ok-bg)} .locked .opt.wrong:hover{background:var(--ko-bg)}
+.skipbtn{background:transparent;color:var(--muted);border:1px dashed var(--muted);border-radius:10px;padding:6px 12px;margin-top:6px;cursor:pointer;font-size:.9rem}
+.skipbtn:hover{background:var(--skip-bg)}
+.fb{margin-top:10px;border-radius:10px;padding:12px 14px;display:none}
+.fb.show{display:block}
+.fb.ok{background:var(--ok-bg);border:1px solid var(--ok)}
+.fb.ko{background:var(--ko-bg);border:1px solid var(--ko)}
+.fb.skip{background:var(--skip-bg);border:1px dashed var(--skip)}
+.fb .verdict{font-weight:700;margin-bottom:6px}
+.fb.ok .verdict{color:var(--ok)} .fb.ko .verdict{color:var(--ko)} .fb.skip .verdict{color:var(--skip)}
+.fb .theory{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)}
+code{background:var(--code-bg);padding:1px 5px;border-radius:5px;font-family:ui-monospace,Consolas,monospace;font-size:.88em;word-break:break-word}
+#result{display:none;background:var(--card);border:2px solid var(--violet-dark);border-radius:14px;padding:18px;margin:18px 0 40px}
+#result h2{margin:0 0 6px}
+.grade{font-size:2.6rem;font-weight:800;color:var(--violet-dark)}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}
+.stats span{background:var(--violet-soft);border-radius:8px;padding:4px 10px;font-weight:600;font-size:.9rem}
+.topics{width:100%;border-collapse:collapse;font-size:.9rem;margin:6px 0 14px}
+.topics th,.topics td{border-bottom:1px solid var(--border);padding:6px 4px;text-align:left}
+textarea{width:100%;min-height:260px;font:13px/1.45 ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--code-bg);color:var(--text)}
+.totop{position:fixed;right:18px;bottom:18px;z-index:10;width:48px;height:48px;border:0;border-radius:50%;background:var(--violet-dark);color:#fff;font-size:1.4rem;line-height:1;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.3);opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .2s,transform .2s,visibility .2s}
+.totop.show{opacity:1;visibility:visible;transform:none}
+.totop:hover{filter:brightness(1.12)}
+.n{display:inline-block;min-width:2em;text-align:center;padding:1px 8px;border-radius:8px;background:#2b1233;font-weight:700}
+.n.cero{color:#fff}.n.verde{color:#4ade80}.n.rojo{color:#f87171}.n.amarillo{color:#facc15}
+footer{color:var(--muted);font-size:.8rem;text-align:center;padding:20px 16px 40px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Test de patrones de diseño · Hollywood</h1>
+    <p>2.º DAM · Acceso a Datos · Singleton, Builder, Adapter, Decorator, Observer y Strategy</p>
+  </div>
+</header>
+<div class="bar"><div class="wrap">
+  <span id="scoreLive">Nota acumulada: 0,00 / 10</span>
+  <span id="answeredLive">Respondidas: 0 / 0</span>
+  <div class="progress"><i id="progressBar"></i></div>
+</div></div>
+
+<main class="wrap">
+  <div class="controls">
+    <label for="mode">Número de preguntas</label>
+    <select id="mode">
+      <option value="all">Todas (banco completo)</option>
+      <option value="30">30 aleatorias (tipo defensa)</option>
+      <option value="20">20 aleatorias (repaso rápido)</option>
+    </select>
+    <button class="btn secondary" id="newAttempt" type="button">Nuevo intento</button>
+  </div>
+  <div class="info">
+    Cada pregunta vale <b>10 / nº de preguntas</b>. Un <b>fallo resta un 33 %</b> del valor de la pregunta; si pulsas <b>«Dejar sin responder»</b> ves la respuesta y la teoría, pero la pregunta <b>ni suma ni resta</b>.
+    Al pulsar una opción verás si es correcta y la teoría. El progreso se guarda en este navegador.
+  </div>
+
+  <div id="quiz"></div>
+
+  <button class="btn big" id="finish" type="button">Ver nota final y generar texto para analizar</button>
+
+  <section id="result" aria-live="polite">
+    <h2>Resultado</h2>
+    <div class="grade" id="grade">0,00</div>
+    <div class="stats" id="stats"></div>
+    <table class="topics" id="topicTable"></table>
+    <p><b>Texto para copiar y pegar en el chat</b> (incluye cada pregunta con tu respuesta):</p>
+    <textarea id="copyText" readonly></textarea>
+    <p><button class="btn" id="copyBtn" type="button">Copiar texto</button> <span id="copyMsg"></span></p>
+  </section>
+</main>
+<button type="button" id="toTop" class="totop" aria-label="Volver arriba" title="Volver arriba">↑</button>
+<footer>Preguntas elaboradas a partir del proyecto Hollywood, de MANUAL.md y de DEFENSA.md.</footer>
+
+<script>
+// t = tema, q = enunciado, o = opciones (la primera NO es necesariamente la correcta), c = índice correcto, e = teoría
+const QUESTIONS = [
+{t:"Introducción",q:"¿Qué es un patrón de diseño?",o:["Una solución probada a un problema que se repite","Una librería externa que se añade al proyecto con Maven","Una plantilla de código que se copia sin modificarla","Un tipo especial de clase que incorpora el lenguaje"],c:0,e:"Un patrón NO es código listo para pegar ni una librería: es una idea de estructura de clases y relaciones que se adapta a cada proyecto. Por eso en la defensa hay que explicarlo con palabras propias."},
+{t:"Introducción",q:"¿Qué categorías de patrones recoge el catálogo clásico?",o:["Creacionales, funcionales y de persistencia","Creacionales, estructurales y de comportamiento","De datos, de red y de interfaz de usuario","Estructurales, de presentación y de lógica de negocio"],c:1,e:"Creacionales trabajan la creación de objetos, estructurales la composición de clases y de comportamiento la colaboración entre objetos."},
+{t:"Introducción",q:"¿Quiénes recogieron los 23 patrones clásicos en el libro de 1994?",o:["Un comité de Sun Microsystems durante el lanzamiento de Java","El equipo que creó Maven dentro de la fundación Apache","Cuatro autores conocidos como la Gang of Four","Martin Fowler junto con Kent Beck en su primer libro"],c:2,e:"GoF significa Gang of Four: Gamma, Helm, Johnson y Vlissides. Su libro Design Patterns agrupó 23 patrones en tres categorías."},
+{t:"Introducción",q:"Singleton y Builder pertenecen a los patrones…",o:["Estructurales, porque organizan las clases","De comportamiento, porque reparten tareas","Funcionales, porque usan expresiones lambda","Creacionales, porque crean objetos"],c:3,e:"Los dos tratan de cómo se crean objetos: Singleton limita a una instancia y Builder construye objetos complejos paso a paso."},
+{t:"Introducción",q:"Adapter y Decorator pertenecen a los patrones…",o:["Estructurales, porque componen clases","Creacionales, porque crean objetos","De comportamiento, porque reparten tareas","De concurrencia, porque usan hilos"],c:0,e:"Los estructurales organizan cómo se combinan clases y objetos: Adapter acopla interfaces incompatibles y Decorator añade responsabilidades envolviendo un objeto."},
+{t:"Introducción",q:"Observer y Strategy pertenecen a los patrones…",o:["Creacionales, porque preparan objetos nuevos","De comportamiento, porque reparten tareas","Estructurales, porque componen clases y objetos","De persistencia, porque guardan datos"],c:1,e:"Los de comportamiento reparten responsabilidades entre objetos: Observer avisa de cambios y Strategy permite intercambiar algoritmos."},
+{t:"Proyecto",q:"¿Qué clases forman el dominio del proyecto Hollywood?",o:["Actor, Estudio, Genero y Premio","Catalogo, Repositorio y Servicio","Director, Pelicula y Resena","Solo Pelicula con todos los datos dentro"],c:2,e:"El dominio se redujo a tres record: Director, Pelicula y Resena. El resto de clases pertenecen a cada patrón."},
+{t:"Proyecto",q:"¿Qué aporta usar record en el dominio?",o:["Permite heredar de varias clases a la vez","Hace que los objetos se guarden en un fichero","Es obligatorio para poder compilar con Maven","Genera accesores, equals, hashCode y toString"],c:3,e:"Un record de Java 16 o superior declara datos inmutables con muy poco código. El proyecto no usa Lombok ni ninguna dependencia."},
+{t:"Proyecto",q:"¿Qué relación hay entre Director y Pelicula?",o:["Uno a muchos entre director y películas","Muchos a muchos con tabla intermedia entre ambas","Uno a uno entre director y película","Ninguna, son clases totalmente independientes"],c:0,e:"La película guarda un Director. Un mismo director puede aparecer en muchas películas, pero cada película tiene un solo director."},
+{t:"Proyecto",q:"¿Dónde se guardan los datos del proyecto?",o:["En una base de datos relacional local","En memoria, sin ninguna persistencia","En ficheros JSON leídos con Jackson","En un servidor remoto real"],c:1,e:"Todo está en memoria. El servicio externo CSV es una clase que simula la fuente e imprime [CSV] Leyendo el servicio externo en cada consulta."},
+{t:"Proyecto",q:"¿Qué tipo de diagrama usa el manual para el dominio?",o:["Entidad-relación con tablas y claves","De casos de uso con actores","De clases escrito en Mermaid","De despliegue con servidores"],c:2,e:"El profesor quiere ver clases y no tablas. Solo hay diagramas de clases y uno de secuencia para el Observer."},
+{t:"Proyecto",q:"¿Cómo colaboran los patrones dentro del proyecto?",o:["Son seis ejemplos totalmente independientes entre sí","El Observer es quien crea el catálogo Singleton","Todos comparten una misma base de datos local","El catálogo alimenta al Adapter y al Strategy"],c:3,e:"Además el Builder crea la película del Observer. Esa combinación demuestra que los patrones colaboran en un mismo programa."},
+{t:"Proyecto",q:"¿Dónde está la clase Main de cada patrón?",o:["Dentro del paquete de cada patrón","Una sola Main en la raíz del proyecto","En la carpeta model junto al dominio","Solo existe la Main del Singleton"],c:0,e:"Cada patrón tiene su propia Main ejecutable, con y sin patrón cuando procede. Es lo que se ejecuta en la defensa."},
+{t:"Proyecto",q:"¿Qué dependencias declara el pom.xml del proyecto?",o:["Jackson y Lombok","Ninguna, solo fija Java 21 y UTF-8","JUnit y Mockito","Hibernate y un driver de base de datos"],c:1,e:"Los patrones se escriben a mano y no hay pruebas JUnit: se verifica ejecutando las Main."},
+{t:"Proyecto",q:"¿Cómo se comprueba que un ejemplo funciona, si no hay pruebas JUnit?",o:["Con el comando mvn test en la raíz del proyecto","Leyendo el código con mucha atención y calma","Ejecutando la Main y comparando con el manual","Con un depurador conectado de forma remota"],c:2,e:"Cada Main imprime una salida determinista que aparece copiada en MANUAL.md. Si coincide, el ejemplo funciona."},
+{t:"Singleton",q:"¿Qué garantiza el patrón Singleton?",o:["Que la clase no pueda tener subclases","Que todos los objetos creados sean inmutables","Que la creación ocurra en otro hilo","Una única instancia con acceso global"],c:3,e:"Una sola instancia compartida por todo el programa. Es útil cuando varios módulos deben ver el mismo estado, como el catálogo de películas."},
+{t:"Singleton",q:"¿Qué elementos tiene CatalogoDePeliculas para ser Singleton?",o:["Constructor privado y método obtenerInstancia","Constructor público y método crearInstancia nuevo","Interfaz, clase abstracta y un record auxiliar","Un enum con un método main y un campo extra"],c:0,e:"Constructor privado para que nadie haga new, campo estático con la instancia y un método estático que la crea la primera vez y la devuelve siempre."},
+{t:"Singleton",q:"¿Por qué el constructor del Singleton es privado?",o:["Para ocultar los datos de las películas guardadas","Para que nadie fuera de la clase pueda usar new","Para que el objeto se cree algo más rápido","Porque Java lo exige con los campos estáticos"],c:1,e:"Si fuera público, cualquier módulo crearía su propio catálogo y se rompería la garantía de instancia única."},
+{t:"Singleton",q:"En la Main sin patrón, tras registrar Matrix en un catálogo, ¿qué ocurre?",o:["Los dos catálogos ven ya cuatro películas","Se lanza una excepción al compararlos","Uno ve cuatro y otro tres, y == da false","Los dos catálogos siguen viendo tres películas"],c:2,e:"Cada new crea un catálogo independiente con tres películas. Solo el módulo que añadió Matrix la ve: datos inconsistentes entre módulos."},
+{t:"Singleton",q:"En la Main con Singleton, tras registrar Matrix, ¿qué ocurre?",o:["Cuatro y tres películas, con == en false","Tres y tres películas, con == en true","Cuatro y cuatro películas, con == en false","Cuatro y cuatro películas, con == en true"],c:3,e:"obtenerInstancia devuelve siempre el mismo objeto, así que ambos módulos ven los mismos datos y == da true."},
+{t:"Singleton",q:"Al pedir la instancia dos veces, ¿cuántas veces sale Catálogo creado con 3 películas?",o:["Una sola, en la primera petición","Dos veces, una por cada petición","Ninguna, porque el mensaje no se imprime","Tres veces, una por cada película"],c:0,e:"El constructor solo se ejecuta cuando la instancia es null, es decir, en la primera petición."},
+{t:"Singleton",q:"¿Qué significa que la instancia sea perezosa o lazy?",o:["Se crea en el momento de cargar la clase","Se crea al pedirla por primera vez","Se elimina de memoria cuando deja de usarse","Se crea en un hilo secundario al arrancar"],c:1,e:"Lazy es creación bajo demanda. La alternativa eager inicializa el campo estático directamente al declararlo."},
+{t:"Singleton",q:"¿Para qué sirve synchronized en obtenerInstancia?",o:["Para acelerar mucho cada llamada al método","Para que el método quede como privado","Para evitar dos instancias con dos hilos","Para ordenar las películas del catálogo"],c:2,e:"Sin synchronized, dos hilos podrían ver la instancia en null a la vez y crear dos objetos."},
+{t:"Singleton",q:"¿Por qué obtenerPeliculas devuelve List.copyOf?",o:["Para ahorrar memoria en cada una de las llamadas","Para devolver la lista ya ordenada por título","Porque List no puede devolverse sin hacer copia","Para que no se pueda cambiar desde fuera"],c:3,e:"Devuelve una copia inmutable. Para añadir hay que usar registrarPelicula, y así el estado compartido queda protegido."},
+{t:"Singleton",q:"¿Qué inconveniente típico tiene el Singleton?",o:["Es estado global y complica las pruebas","Consume mucha memoria en cada llamada realizada","No funciona con versiones recientes de Java","No se puede combinar con clases de tipo record"],c:0,e:"Al ser global esconde dependencias y es difícil de sustituir en pruebas. Si basta con pasar el objeto por parámetro, mejor no usarlo."},
+{t:"Singleton",q:"¿Qué hace falta para que el Singleton eager funcione sin synchronized?",o:["Que el constructor pase a ser público","Que el campo sea final y se inicialice ya","Que solo lo llame un único hilo en cada caso","Que la clase se declare como abstracta"],c:1,e:"La JVM garantiza que la inicialización estática de una clase es segura entre hilos, por eso desaparecen el if y el synchronized."},
+{t:"Singleton",q:"Dos módulos llaman a obtenerInstancia. ¿Qué afirmación es cierta?",o:["Cada uno recibe una copia distinta del catálogo","Los dos lo crean a la vez en todos los casos","El primero lo crea y el segundo recibe el mismo","El segundo recibe un valor null por defecto"],c:2,e:"Solo la primera llamada ejecuta el constructor. Las siguientes devuelven la referencia ya guardada."},
+{t:"Singleton",q:"¿Qué clase de la carpeta singleton representa el problema sin el patrón?",o:["CatalogoDePeliculas","MainSinPatron","PeliculaDuplicada","CatalogoSinSingleton"],c:3,e:"CatalogoSinSingleton tiene constructor público, por lo que cada new crea un catálogo propio y los módulos acaban con datos distintos."},
+{t:"Builder",q:"¿Qué problema resuelve el patrón Builder?",o:["Construir objetos complejos paso a paso","Garantizar una única instancia compartida","Avisar a varios objetos de un cambio de estado","Intercambiar algoritmos durante la ejecución"],c:0,e:"Evita constructores con muchos parámetros en un orden fijo, donde es fácil confundir valores del mismo tipo sin darse cuenta."},
+{t:"Builder",q:"¿Qué devuelven métodos como conTitulo y dirigidaPor?",o:["La película ya terminada y lista para usar","El propio constructor, para encadenar llamadas","Void, sin devolver ningún valor al llamador","Una excepción cuando falta algún dato obligatorio"],c:1,e:"Cada método guarda un dato y devuelve this. Eso da una interfaz fluida: conTitulo, dirigidaPor y así sucesivamente."},
+{t:"Builder",q:"¿Qué método crea de verdad el objeto Pelicula?",o:["conTitulo, al recibir el título","conActor, al añadir al actor","construir, tras validar los datos","dirigidaPor, al fijar el director"],c:2,e:"construir valida los datos obligatorios y llama al constructor del record. Hasta entonces el builder solo acumula valores."},
+{t:"Builder",q:"Si llamas a construir sin haber indicado título o director, ¿qué sucede?",o:["Se crea la película con campos a null","Devuelve null sin avisar de ningún problema","Rellena título y director con valores por defecto","Lanza IllegalStateException por datos que faltan"],c:3,e:"Validar en construir impide objetos incompletos. Es una ventaja frente a constructores sueltos."},
+{t:"Builder",q:"¿Qué ventaja tiene conActor frente a pasar la lista completa en un constructor?",o:["Se puede llamar varias veces, una por actor","Ordena a los actores alfabéticamente al añadir","Es obligatorio llamarlo exactamente una sola vez","Evita tener que escribir cada nombre completo"],c:0,e:"Con conActor encadenado se van sumando actores a la lista. En la defensa puede pedirse añadir un conActores con varargs."},
+{t:"Builder",q:"¿Por qué encaja bien el Builder con un record inmutable?",o:["Permite modificar la película después de crearla","Acumula datos y entrega un record ya completo","Evita tener que usar new en todo el proyecto","Convierte el record en una clase normal"],c:1,e:"El builder es mutable y temporal, y el producto es inmutable. Se construye con calma y se cierra al llamar a construir."},
+{t:"Builder",q:"¿Quién dirige la película que se construye en la Main del Builder?",o:["Christopher Nolan","Lana Wachowski","Quentin Tarantino","Martin Scorsese"],c:2,e:"Es Kill Bill: Volumen 2, de 137 minutos. El mismo builder se reutiliza en la Main del Observer para crear su película."},
+{t:"Builder",q:"¿Cuándo no compensa usar un Builder?",o:["Cuando hay muchos campos opcionales","Cuando se quiere validar antes de crear","Cuando se busca que el código sea legible","Cuando el objeto tiene pocos campos"],c:3,e:"Para dos o tres campos un constructor normal es más simple. El Builder añade una clase extra que solo se amortiza con muchos campos."},
+{t:"Builder",q:"¿Cuál es el orden correcto de uso de ConstructorDePelicula?",o:["Crear, encadenar los datos y llamar a construir","Llamar a construir y luego a los métodos con","Llamar a dirigidaPor después de construir","Crear la película y luego crear el builder"],c:0,e:"Se crea el builder, se encadenan los datos y construir cierra el proceso devolviendo la película."},
+{t:"Builder",q:"Sin Builder, ¿qué riesgo tiene new Pelicula con seis parámetros?",o:["Que no compile en Java 21 o posterior","Que se crucen valores del mismo tipo","Que se ejecute más despacio al crearse","Que se pierdan datos al construir el objeto"],c:1,e:"Duración y año son ambos enteros, por ejemplo. Si se cruzan, compila igual y el error pasa desapercibido."},
+{t:"Builder",q:"¿Por qué dirigidaPor recibe un Director y no un texto?",o:["Porque un texto no puede validarse nunca","Porque Java no admite texto en builders","Porque Pelicula guarda un Director","Para ahorrar memoria al construir la película"],c:2,e:"La relación uno a muchos del dominio hace que la película referencie un objeto Director."},
+{t:"Builder",q:"¿Qué diferencia hay entre Builder y un constructor con muchos parámetros?",o:["Ninguna, solo cambia el nombre del patrón","El constructor valida siempre y el Builder nunca","El Builder no admite objetos inmutables nunca","Los datos llevan nombre y se valida al final"],c:3,e:"Los métodos con con nombre dicen qué dato se pone y construir concentra las comprobaciones."},
+{t:"Adapter",q:"¿Qué problema resuelve el patrón Adapter?",o:["Acoplar una interfaz incompatible a la esperada","Crear objetos complejos paso a paso y validarlos","Añadir funciones a un objeto que ya existe","Avisar a varios objetos cuando algo cambia"],c:0,e:"Funciona como un adaptador de enchufe: no cambia la fuente, solo traduce la forma de conectarla."},
+{t:"Adapter",q:"¿Qué interfaz espera el cliente en el proyecto?",o:["CatalogoExternoCsv, con las líneas de texto","ProveedorDePeliculas, con obtenerPeliculas","ObservadorDeResenas, con su callback","EstrategiaDeOrdenacion, con ordenar"],c:1,e:"ProveedorDePeliculas es el contrato del cliente, y el catálogo Singleton y el adaptador lo cumplen."},
+{t:"Adapter",q:"¿Qué clase es el adaptado, la que tiene la interfaz incompatible?",o:["AdaptadorDeCatalogoCsv, que traduce","Director, que describe al autor","CatalogoExternoCsv, que devuelve texto","ProveedorConCache, que guarda la lista"],c:2,e:"El servicio externo devuelve líneas de texto CSV en lugar de objetos Pelicula, y eso es lo que hay que traducir."},
+{t:"Adapter",q:"¿Qué hace AdaptadorDeCatalogoCsv?",o:["Guarda las películas en un fichero de texto","Ordena las películas por título y recaudación","Crea la única instancia compartida del catálogo","Convierte las líneas del servicio en Pelicula"],c:3,e:"Implementa ProveedorDePeliculas, tiene dentro el servicio externo y traduce cada línea separándola por punto y coma."},
+{t:"Adapter",q:"El CSV no trae nacionalidad ni actores. ¿Cómo lo resuelve el adaptador?",o:["Usa Desconocida y deja la lista de actores vacía","Lanza una excepción por los datos que faltan","Pide los datos que faltan por teclado al usuario","Los inventa al azar para cada una de las películas"],c:0,e:"Parte de traducir es completar los datos que el formato de origen no tiene, aquí con una constante con nombre."},
+{t:"Adapter",q:"¿Por qué ProveedorDePeliculas admite una referencia a método?",o:["Porque es una clase abstracta con un método","Porque solo tiene un método abstracto","Porque está declarada como un record","Porque Java lo exige en todas las interfaces"],c:1,e:"Con un solo método abstracto es interfaz funcional y basta una lambda o referencia, como CatalogoDePeliculas.obtenerInstancia()::obtenerPeliculas."},
+{t:"Adapter",q:"¿Qué muestra la Main del Adapter al comparar sin patrón y con patrón?",o:["Que el adaptador va algo más lento que antes","Que el CSV desaparece por completo del proyecto","Que el cliente ya no interpreta el CSV","Que el cliente pasa a construir con Builder"],c:2,e:"El conocimiento del formato queda encapsulado. Si cambia el formato, solo se toca el adaptador."},
+{t:"Adapter",q:"¿Qué inconveniente tiene el Adapter?",o:["Rompe la garantía de instancia única","Impide usar interfaces en el proyecto","Obliga a heredar de Object siempre","Añade una clase intermedia más"],c:3,e:"Es una indirección más. Si se puede modificar la clase original, a veces es más simple hacerlo en lugar de adaptar."},
+{t:"Adapter",q:"¿Qué diferencia hay entre Adapter y Decorator?",o:["Adapter cambia la interfaz y Decorator la mantiene","Adapter añade comportamiento y Decorator cambia la interfaz","Ninguna, son dos nombres del mismo patrón","Decorator solo se usa para ordenar"],c:0,e:"Pregunta típica de defensa. En el proyecto el decorador envuelve precisamente al adaptador."},
+{t:"Adapter",q:"¿Qué películas devuelve el servicio CSV simulado?",o:["Origen, Interstellar y Memento","Tenet, Dunkerque y Jackie Brown","Matrix, Origen y Kill Bill","Memento, Tenet y Dunkerque"],c:1,e:"El servicio CSV contiene tres líneas con esas películas. Origen, Interstellar y Memento son las del catálogo Singleton."},
+{t:"Adapter",q:"¿Cómo se relaciona la clase adaptadora con el servicio externo?",o:["Hereda del servicio externo y lo amplía","Lo crea dentro de un método estático","Lo recibe por constructor y lo guarda","Es una clase interna del propio servicio"],c:2,e:"Es composición: el adaptador tiene el servicio dentro y le delega la lectura de líneas."},
+{t:"Decorator",q:"¿Qué problema resuelve el patrón Decorator?",o:["Garantizar una única instancia en todo el programa","Sumar funciones sin una subclase por combinación","Convertir un formato de datos en otro distinto","Ordenar listas aplicando criterios intercambiables"],c:1,e:"Evita la explosión de subclases como AdaptadorConRegistro, AdaptadorConCache y AdaptadorConRegistroYCache. Las funciones se apilan envolviendo objetos."},
+{t:"Decorator",q:"¿Qué clase muestra el problema de la herencia sin patrón?",o:["ProveedorConCache, que guarda los resultados","ProveedorDecorador, que siempre delega","AdaptadorConRegistroYCache, con herencia","PublicadorDeResenas, que avisa a todos"],c:2,e:"Extiende el adaptador y mezcla dos responsabilidades. Cada combinación necesitaría una clase nueva y no puede cambiarse en ejecución."},
+{t:"Decorator",q:"¿Qué papel cumple ProveedorDePeliculas en el Decorator?",o:["Decorador concreto con comportamiento extra","Cliente que consume la lista","No participa en este patrón","Componente, la interfaz común"],c:3,e:"Al compartir interfaz el adaptador y los decoradores, el cliente no distingue si habla con el objeto real o con uno envuelto."},
+{t:"Decorator",q:"¿Qué es ProveedorDecorador?",o:["Una clase abstracta que delega en el envuelto","Una interfaz funcional con un único método","El decorador concreto que guarda en caché","Una clase final que no admite subclases"],c:0,e:"Es el decorador base. Es un proveedor porque implementa la interfaz y tiene un proveedor porque guarda el envuelto."},
+{t:"Decorator",q:"Un decorador es un componente y tiene un componente. ¿Qué significa en código?",o:["Hereda de dos clases a la vez en Java","Implementa la interfaz y envuelve a otro","Es un record con dos campos finales","Usa dos métodos estáticos de la clase"],c:1,e:"Implementar la interfaz lo hace intercambiable y guardar otro objeto permite envolverlo. Esa doble relación es la clave del patrón."},
+{t:"Decorator",q:"¿Qué ocurre en la primera llamada de ProveedorConCache?",o:["Responde directamente desde memoria","Lanza una excepción por lista vacía","Muestra CACHÉ fallo y consulta al envuelto","Vacía la caché y termina sin responder"],c:2,e:"Con la lista en null consulta al proveedor envuelto con super y la almacena para las llamadas siguientes."},
+{t:"Decorator",q:"Con caché por fuera de registro y adaptador, ¿qué se imprime en la segunda consulta?",o:["CACHÉ acierto, el registro y [CSV] Leyendo","Solo el mensaje del registro","Ningún mensaje","Solo CACHÉ acierto"],c:3,e:"El decorador más externo corta la cadena al tener el dato, así que ni el registro ni el CSV se ejecutan."},
+{t:"Decorator",q:"¿Qué cambia si el orden pasa a registro por fuera y caché por dentro?",o:["El registro anota también los aciertos de la caché","Nada, el resultado es idéntico en todos los casos","Falla la compilación al cambiar el orden de la cadena","La caché deja de funcionar al quedar por dentro"],c:0,e:"El decorador exterior es el primero en actuar. Con el registro fuera siempre se anota la consulta, aunque la caché responda."},
+{t:"Decorator",q:"¿Qué inconveniente tiene el Decorator?",o:["Impide cambiar el comportamiento al ejecutar","Depurar cuesta más y el orden importa","Solo funciona con clases de tipo record","Obliga a que todas las clases sean Singleton"],c:1,e:"Al apilar varios, una traza pasa por muchas capas. Hay que documentar bien el orden de la cadena."},
+{t:"Decorator",q:"¿Qué ejemplo clásico de decorador hay en la biblioteca estándar de Java?",o:["ArrayList, que guarda elementos en orden","Math, con sus funciones estáticas","BufferedReader, que envuelve otro lector","String, con su texto inmutable"],c:2,e:"Las clases de flujos de java.io se apilan: BufferedReader envuelve a InputStreamReader y cada capa añade una función."},
+{t:"Decorator",q:"¿Qué ventaja tiene el Decorator sobre la herencia?",o:["Siempre se ejecuta más rápido que la herencia","Permite prescindir de la interfaz común","Evita tener que escribir las subclases","Se apilan en ejecución sin clases nuevas"],c:3,e:"La herencia fija la combinación al compilar. Los decoradores se eligen y apilan al construir la cadena."},
+{t:"Decorator",q:"¿Qué envuelve el decorador en la Main del patrón?",o:["El adaptador del servicio CSV","Un catálogo Singleton","Una película del Builder","Un publicador de reseñas"],c:0,e:"El proveedor con caché envuelve al proveedor con registro, que envuelve al adaptador del CSV."},
+{t:"Decorator",q:"¿Cómo añade su función un decorador concreto sin perder el comportamiento base?",o:["Copia la lista del envuelto al construirse","Llama al método del envuelto y suma lo suyo","Usa reflexión para leer sus campos privados","Hereda directamente del envuelto en tiempo real"],c:1,e:"El decorador base delega por defecto y los concretos añaden su comportamiento antes o después de esa llamada."},
+{t:"Observer",q:"¿Qué problema resuelve el patrón Observer?",o:["Crea objetos complejos paso a paso siempre","Traduce un formato de datos a otro","Un objeto avisa a otros sin conocerlos","Intercambia algoritmos durante la ejecución"],c:2,e:"Relación de uno a muchos: el publicador no conoce a los observadores concretos, solo la interfaz común."},
+{t:"Observer",q:"¿Qué método implementan los observadores de reseñas?",o:["suscribir, para darse de alta uno mismo","publicarResena, para anunciar una reseña","obtenerPeliculas, para consultar el catálogo","alPublicarseUnaResena, con la reseña"],c:3,e:"Es el callback que el publicador invoca. Cada observador decide qué hacer con la reseña recibida."},
+{t:"Observer",q:"¿Qué hacen suscribir y cancelarSuscripcion en PublicadorDeResenas?",o:["Añaden y quitan observadores","Crean y destruyen reseñas del publicador","Ordenan las reseñas por su puntuación","Leen y escriben en un fichero de texto"],c:0,e:"Permiten registrar o dar de baja observadores en ejecución sin tocar el publicador."},
+{t:"Observer",q:"¿Qué ocurre al llamar a publicarResena?",o:["La reseña se guarda en el catálogo","Se crea una película nueva con la reseña","Se avisa solo al primer observador suscrito","Se avisa a todos los observadores"],c:1,e:"Es un bucle for sobre la lista de observadores. Todos los suscritos reciben la notificación."},
+{t:"Observer",q:"¿Qué hace CalculadoraDeMediaDePuntuacion?",o:["Avisa de las reseñas con nota baja","Crea reseñas de prueba para el catálogo","Acumula puntuaciones y calcula la media","Cancela las suscripciones de observadores"],c:2,e:"Es un observador con su propia lista de puntuaciones, que recalcula la media cada vez que le llega una reseña."},
+{t:"Observer",q:"¿Qué hace AvisadorDeResenaBaja?",o:["Calcula la media de todas las puntuaciones","Borra las reseñas más antiguas del sistema","Ordena las películas del catálogo por año","Avisa si la nota baja de cinco"],c:3,e:"Es otro observador con otra reacción ante el mismo evento. Se pueden añadir más sin modificar el publicador."},
+{t:"Observer",q:"En la Main, con reseñas de 3, 4, 9 y 2, ¿cuáles dispara el avisador?",o:["Las de 3, 4 y 2","Todas las reseñas publicadas","Solo la primera de ellas","Ninguna de las cuatro"],c:0,e:"La calculadora reacciona a todas y el avisador solo a las que no llegan a cinco."},
+{t:"Observer",q:"¿Qué ventaja da el Observer frente a un gestor que llama a cada reacción?",o:["Usa bastante menos memoria que antes","Bajo acoplamiento entre las clases","Se ejecuta bastante más deprisa","Evita tener que declarar interfaces"],c:1,e:"Sin patrón el gestor conoce y llama a cada reacción, y añadir una exige modificarlo."},
+{t:"Observer",q:"¿Qué riesgo tiene el Observer?",o:["Que nunca se pueda cancelar la suscripción","Que solo admita un único observador activo","Suscripciones olvidadas y orden no garantizado","Que no admita ninguna clase de interfaz"],c:2,e:"Un observador que no se da de baja puede quedar referenciado y provocar fugas de memoria."},
+{t:"Observer",q:"¿Con qué se relaciona el Observer en programación actual?",o:["Con la reflexión y las anotaciones de Java","Con los genéricos y los tipos comodín","Con la serialización de objetos a disco","Con los listeners de GUI y lo reactivo"],c:3,e:"Los listeners de GUI y los flujos reactivos son variantes del mismo patrón: avísame cuando cambie."},
+{t:"Observer",q:"¿Qué papel tiene Resena en el Observer?",o:["Es el dato que reciben los observadores","Es el publicador de todos los avisos","Es uno de los observadores suscritos","Es la interfaz común de los observadores"],c:0,e:"El publicador entrega la reseña como parámetro de alPublicarseUnaResena."},
+{t:"Observer",q:"¿Qué pasa si no hay observadores suscritos y se publica una reseña?",o:["Lanza una excepción por falta de destinatarios","Nada, el bucle no tiene a quién avisar","Se guarda para avisar a los que lleguen luego","Se pierde la película asociada a la reseña"],c:1,e:"La lista está vacía y el bucle no ejecuta ninguna iteración."},
+{t:"Strategy",q:"¿Qué problema resuelve el patrón Strategy?",o:["Garantizar una única instancia compartida","Avisar a varios objetos de un cambio","Envolver un objeto para darle más funciones","Intercambiar algoritmos sin usar if y else"],c:3,e:"Cada algoritmo va en su propia clase detrás de una interfaz común y el contexto elige cuál usar en ejecución."},
+{t:"Strategy",q:"¿Cuáles son los tres papeles del Strategy en el proyecto?",o:["Interfaz, estrategias concretas y contexto","Pelicula, Director y Resena del dominio","Publicador, observador y mensaje de aviso","Adaptador, adaptado y cliente final"],c:0,e:"Interfaz EstrategiaDeOrdenacion, clases como OrdenarPorTitulo y el contexto OrganizadorDeCatalogo."},
+{t:"Strategy",q:"¿Qué hace el contexto OrganizadorDeCatalogo?",o:["Implementa todos los criterios de ordenación","Delega en la estrategia que tiene asignada","Crea las películas del catálogo","Cancela estrategias antiguas"],c:1,e:"No sabe cómo se ordena. Solo llama a ordenar de la estrategia actual."},
+{t:"Strategy",q:"¿Para qué sirve establecerEstrategia?",o:["Para crear la estrategia inicial","Para vaciar la lista de películas","Para cambiar el criterio en ejecución","Para activar el catálogo Singleton"],c:2,e:"Permite que el mismo organizador ordene por título, año o recaudación según se necesite."},
+{t:"Strategy",q:"¿Cómo ordena OrdenarPorRecaudacion?",o:["De menor a mayor recaudación","Alfabéticamente por título","Por año de estreno","De mayor a menor recaudación"],c:3,e:"Usa el orden inverso para que las películas más taquilleras salgan primero."},
+{t:"Strategy",q:"Sin el patrón, ¿qué problema muestra el método ordenarSinEstrategia?",o:["Que el if y else crece con cada criterio","Que es muy lento con listas grandes","Que no compila al usar Java 21 o superior","Que pierde datos al ordenar la lista"],c:0,e:"Para añadir un criterio hay que editar código ya probado. Con Strategy basta una clase nueva."},
+{t:"Strategy",q:"Te piden ordenar por duración. ¿Qué haces con Strategy?",o:["Modificar la clase OrganizadorDeCatalogo","Crear una clase nueva de estrategia","Modificar el record Pelicula entero","Crear otro Singleton para la duración"],c:1,e:"El contexto no cambia: se añade OrdenarPorDuracion y se pasa al organizador."},
+{t:"Strategy",q:"¿Qué relación tiene EstrategiaDeOrdenacion con Comparator de Java?",o:["Comparator es un Decorator de listas","Comparator es un Singleton de Java","Comparator es un Strategy para ordenar","Comparator es un Adapter de listas"],c:2,e:"sort recibe un algoritmo intercambiable. Por eso encaja tan bien la interfaz de estrategia."},
+{t:"Strategy",q:"¿Qué diferencia hay entre Strategy y Observer?",o:["Ninguna, son totalmente equivalentes entre sí","Strategy es un patrón de tipo creacional","Observer sirve para ordenar las películas","Uno elige un algoritmo y otro avisa a varios"],c:3,e:"Ambos usan interfaces y polimorfismo con intención distinta: variar un algoritmo o reaccionar a un evento."},
+{t:"Strategy",q:"¿De dónde toma las películas la Main de Strategy?",o:["Del catálogo Singleton","Del adaptador del servicio CSV","De un fichero JSON de disco","Del constructor Builder"],c:0,e:"Toma la lista de CatalogoDePeliculas, mostrando la colaboración entre patrones."},
+{t:"Strategy",q:"¿Por qué OrganizadorDeCatalogo siempre tiene una estrategia?",o:["Porque ordena por título si no hay otra","Porque el constructor pide una estrategia","Porque sin estrategia devuelve la lista igual","Porque sin estrategia lanza un error al arrancar"],c:1,e:"La estrategia inicial entra por constructor, así que nunca hay un organizador sin criterio."},
+{t:"Strategy",q:"¿Qué principio se cumple al añadir un criterio sin tocar el contexto?",o:["Responsabilidad única de cada una de las clases","Sustitución de Liskov entre subclases","Abierto a extensión, cerrado a modificación","Inversión de dependencias entre módulos"],c:2,e:"Se extiende el sistema con una clase nueva sin modificar código existente."},
+{t:"Defensa",q:"Te piden pasar el Singleton a versión eager. ¿Qué cambias?",o:["El constructor pasa a ser público del todo","Se quita private del campo de la instancia","Se añade un hilo que lo cree al arrancar","El campo se crea al declararlo y se devuelve"],c:3,e:"Eager crea la instancia al cargar la clase. Desaparecen el if y el synchronized."},
+{t:"Defensa",q:"Te piden registrar cuánto tarda cada consulta al proveedor. ¿Qué haces?",o:["Un decorador que mida antes y después","Un contador estático dentro del Singleton","Un Builder nuevo que guarde el tiempo","Un observador que escuche el servicio CSV"],c:0,e:"Es el caso típico de añadir comportamiento sin tocar la clase original."},
+{t:"Defensa",q:"Te piden avisar de las reseñas de nueve o más. ¿Qué haces?",o:["Modificar la clase PublicadorDeResenas","Crear un observador y suscribirlo","Modificar el record Resena entero","Crear otro Singleton para las reseñas"],c:1,e:"Un observador nuevo no toca el publicador. Solo hay que suscribirlo en la Main."},
+{t:"Defensa",q:"El profesor pregunta por qué hay ProveedorDePeliculas y no un Repositorio. ¿Qué respondes?",o:["Que no lo sabes con total seguridad","Que los repositorios están prohibidos en Java","Que sin persistencia basta una interfaz","Que Java no permite crear repositorios"],c:2,e:"El proyecto se redujo para que cada clase tenga una razón de ser en los patrones. Justificar decisiones vale más que memorizar."},
+{t:"Defensa",q:"¿Qué se espera de ti en la defensa oral?",o:["Leer en voz alta el manual de principio a fin","Entregar solo el zip y no decir nada más","Memorizar el contenido del pom.xml entero","Explicar, ejecutar una Main y modificar código"],c:3,e:"La defensa vale un 30 por ciento y la autoría humana un 25. Practica los cambios de DEFENSA.md."},
+{t:"Defensa",q:"¿Cómo ejecutas el ejemplo de un patrón desde IntelliJ?",o:["Abriendo su Main y pulsando Run","Con mvn test en la terminal","Con un fichero bat de arranque","No se puede ejecutar desde IntelliJ"],c:0,e:"No hay JUnit: se ejecuta cada Main y se compara la salida con la del manual."},
+{t:"Defensa",q:"Te piden añadir conActores al Builder. ¿Qué haces?",o:["Cambiar el record Pelicula para admitir varios","Añadir un método varargs que llame a conActor","Eliminar conActor y usar solo una lista","Crear otro builder solo para los actores"],c:1,e:"Se recorre el array con un for, se añade cada actor y se devuelve this para mantener la cadena."},
+{t:"Defensa",q:"¿Qué patrón elegirías para cambiar la fuente de películas de CSV a otro formato?",o:["Singleton","Observer","Adapter","Strategy"],c:2,e:"Un adaptador nuevo traduce el formato nuevo a Pelicula sin tocar al cliente."},
+{t:"Defensa",q:"¿Qué patrón usarías para añadir autenticación a las consultas sin tocar la clase original?",o:["Builder","Singleton","Adapter","Decorator"],c:3,e:"Un decorador envuelve al proveedor y comprueba permisos antes de delegar."},
+{t:"Defensa",q:"¿Qué patrón usarías para tener un único gestor de configuración compartido?",o:["Singleton","Observer","Strategy","Builder"],c:0,e:"Una instancia compartida y accesible desde cualquier módulo es justo lo que garantiza el Singleton."},
+{t:"Defensa",q:"¿Qué patrón usarías para enviar un correo cada vez que se añade una película?",o:["Adapter","Observer","Strategy","Singleton"],c:1,e:"El catálogo avisa de cada alta y un observador envía el correo sin que el catálogo lo conozca."},
+{t:"Defensa",q:"¿Qué patrón usarías para elegir en ejecución entre varios algoritmos de descuento?",o:["Builder","Decorator","Strategy","Adapter"],c:2,e:"Cada descuento es una estrategia intercambiable y el contexto usa la que tenga asignada."},
+{t:"Singleton",q:"¿Qué dos problemas resuelve a la vez el Singleton según la teoría clásica?",o:["Controlar la instancia y dar acceso global","Ocultar los datos y permitir la herencia múltiple","Validar los datos y ordenar los resultados","Crear familias de objetos y poder clonarlos"],c:0,e:"Garantiza una sola instancia y ofrece un punto de acceso global a ella. Por resolver dos cosas a la vez, hay quien dice que rompe la responsabilidad única."},
+{t:"Singleton",q:"¿Qué principio de diseño se suele decir que viola el Singleton?",o:["Inversión de dependencias","Responsabilidad única","Sustitución de Liskov","Segregación de interfaces"],c:1,e:"Una misma clase se encarga de su lógica y además de controlar su propia instanciación: dos responsabilidades en una."},
+{t:"Singleton",q:"¿Por qué un constructor normal no sirve para garantizar la instancia única?",o:["Porque un constructor no puede ser privado","Porque un constructor no admite parámetros","Porque siempre devuelve un objeto nuevo","Porque un constructor solo funciona con hilos"],c:2,e:"Un constructor devuelve siempre una instancia nueva. Por eso se oculta y se usa un método estático que decide si crear o reutilizar."},
+{t:"Singleton",q:"¿Por qué no basta una variable global para tener acceso único y seguro?",o:["Porque las globales gastan más memoria que las clases","Porque las globales no se pueden leer desde otras clases","Porque las globales no funcionan con varios hilos","Porque otro código podría sobrescribirla"],c:3,e:"Una variable global no protege su valor. El Singleton guarda la instancia en un campo privado y solo se accede por el método estático."},
+{t:"Singleton",q:"¿Por qué dificulta las pruebas unitarias el Singleton?",o:["Los métodos estáticos se simulan con dificultad","Obliga a usar versiones antiguas de las librerías de prueba","Impide que las clases de prueba lleguen a compilar","Hace que las pruebas se ejecuten siempre en paralelo"],c:0,e:"Al ser global y estático, cuesta reemplazarlo por un doble de prueba. Pasar el objeto por parámetro lo hace más fácil de probar."},
+{t:"Singleton",q:"¿Qué patrón se parece al Singleton pero admite varias instancias inmutables?",o:["Prototype","Flyweight","Interpreter","Mediator"],c:1,e:"Flyweight comparte objetos pequeños e inmutables y puede tener muchas instancias, mientras que el Singleton es una sola y puede ser mutable."},
+{t:"Singleton",q:"¿Qué técnica se usa para que el Singleton perezoso sea seguro con varios hilos sin bloquear siempre?",o:["Clonar la instancia en cada hilo nuevo","Reiniciar la instancia al acabar cada hilo","Doble comprobación con bloqueo","Guardar la instancia en un fichero temporal"],c:2,e:"Se comprueba si es null, se sincroniza y se vuelve a comprobar dentro del bloque. Así solo se bloquea mientras no existe la instancia."},
+{t:"Singleton",q:"¿Con qué analogía del mundo real se explica el Singleton?",o:["Un adaptador de enchufe de viaje","Una suscripción a una revista","La ropa puesta en varias capas","El gobierno de un país"],c:3,e:"Hay muchas personas, pero el cargo de gobierno es uno solo y existe un punto de acceso global a él."},
+{t:"Builder",q:"¿Qué es el constructor telescópico que evita el Builder?",o:["Un constructor con demasiados parámetros opcionales","Una clase con muchos métodos estáticos encadenados","Una jerarquía de herencia con tres niveles anidados","Un constructor privado que nadie puede invocar jamás"],c:0,e:"Los parámetros opcionales obligan a sobrecargar constructores o a pasar muchos null. El Builder da nombre a cada dato y solo se indican los necesarios."},
+{t:"Builder",q:"¿Qué ocurre si se crea una subclase por cada combinación de parámetros de un objeto?",o:["Las subclases dejan de poder heredar atributos","El número de clases crece sin control","El compilador rechaza la herencia múltiple","Los atributos pasan a ser estáticos"],c:1,e:"Es el mismo problema de explosión de clases que resuelve el Builder sacando la construcción del producto a objetos constructores."},
+{t:"Builder",q:"¿Qué papel tiene la clase directora en el Builder clásico?",o:["Sustituye al cliente y crea el producto final","Guarda el producto terminado en una base de datos","Fija el orden de los pasos de construcción","Valida los datos antes de llamar al cliente"],c:2,e:"Es opcional. Encapsula configuraciones reutilizables, por ejemplo construir siempre una casa sencilla, y el constructor aporta cómo se hace cada paso."},
+{t:"Builder",q:"¿Qué pasa con el producto mientras el constructor aún está ejecutando pasos?",o:["Es visible para todos los clientes del sistema","Se guarda automáticamente en una caché","Se clona antes de cada paso de construcción","No se puede acceder a él hasta terminar"],c:3,e:"El producto solo se obtiene al final, por eso nunca se ve un objeto a medio construir."},
+{t:"Builder",q:"¿En qué se diferencia el Builder de la Abstract Factory?",o:["Builder permite pasos antes de entregar el producto","Abstract Factory construye siempre paso a paso","Builder solo funciona con tipos primitivos simples","Abstract Factory exige una clase directora propia"],c:0,e:"La Abstract Factory devuelve el producto de inmediato. El Builder construye por pasos y el producto se extrae al final."},
+{t:"Builder",q:"¿Con qué patrón se combina bien el Builder para crear estructuras en árbol?",o:["Singleton","Composite","Interpreter","Observer"],c:1,e:"Los pasos de construcción pueden ser recursivos, lo que encaja con árboles de objetos."},
+{t:"Builder",q:"¿Cuál es el principal inconveniente del Builder?",o:["No admite objetos inmutables nunca","Obliga a usar herencia múltiple siempre","Más clases nuevas y más complejidad","Impide validar los datos de entrada"],c:2,e:"Añade una clase constructora por cada producto. Solo compensa si el objeto es realmente complejo."},
+{t:"Builder",q:"¿Por qué el método que devuelve el resultado puede no estar en la interfaz constructora?",o:["Porque las interfaces no pueden declarar métodos","Porque Java prohíbe devolver objetos desde una interfaz","Porque el resultado siempre es un texto","Porque los productos pueden no compartir un tipo común"],c:3,e:"Un constructor de coches y uno de manuales producen cosas distintas, así que cada constructor concreto tiene su propio método de obtención."},
+{t:"Adapter",q:"¿Qué situación ilustra el ejemplo clásico de la bolsa de valores para el Adapter?",o:["Datos en XML y una librería que solo acepta JSON","Datos en JSON y una base de datos que solo admite SQL","Dos hilos escribiendo a la vez sobre un mismo fichero","Una clase final que no se puede heredar de ninguna forma"],c:0,e:"No se puede cambiar la librería ajena, así que un adaptador traduce los datos al formato que espera."},
+{t:"Adapter",q:"¿Qué diferencia hay entre adaptador de objetos y adaptador de clases?",o:["El de clases usa composición y el de objetos herencia","El de objetos usa composición y el de clases herencia","Los dos usan herencia múltiple en cualquier lenguaje","Los dos usan solo métodos estáticos y constantes"],c:1,e:"El adaptador de objetos guarda el servicio en un campo. El de clases hereda de ambos a la vez."},
+{t:"Adapter",q:"¿Por qué en Java se usa el adaptador de objetos y no el de clases?",o:["Porque Java no admite interfaces ni clases abstractas","Porque Java no admite métodos genéricos en clases","Porque Java no tiene herencia múltiple de clases","Porque Java no permite campos privados en clases"],c:2,e:"El adaptador de clases necesita heredar del cliente y del servicio, algo posible en lenguajes como C++."},
+{t:"Adapter",q:"¿Qué diferencia hay entre Adapter y Bridge?",o:["Adapter se planifica antes y Bridge se aplica después","Los dos se aplican siempre sobre código ya escrito","Ambos sirven solo para crear instancias únicas","Bridge se planifica antes y Adapter se aplica después"],c:3,e:"Adapter resuelve incompatibilidades que ya existen. Bridge se diseña desde el inicio para separar abstracción e implementación."},
+{t:"Adapter",q:"¿En qué se diferencia el Adapter de la Facade?",o:["Facade define una interfaz nueva para el subsistema","Facade envuelve siempre un único objeto concreto","Adapter simplifica todo un subsistema complejo entero","No hay ninguna diferencia real entre los dos"],c:0,e:"Adapter suele envolver un solo objeto para ajustar su interfaz. Facade ofrece una puerta sencilla a muchas clases."},
+{t:"Adapter",q:"¿Qué hace el Proxy con la interfaz del objeto que envuelve?",o:["La cambia por otra distinta","La mantiene igual","La elimina por completo","La duplica en una clase abstracta"],c:1,e:"Proxy y Decorator mantienen la interfaz. Adapter es el que la cambia."},
+{t:"Adapter",q:"¿Qué dos principios se cumplen al usar un Adapter?",o:["Inversión de dependencias y sustitución de Liskov","Segregación de interfaces y ley de Demeter","Responsabilidad única y abierto cerrado","No repetirse y mantenerlo simple"],c:2,e:"La conversión queda separada de la lógica de negocio y se añaden adaptadores nuevos sin tocar al cliente."},
+{t:"Adapter",q:"¿Cuándo puede ser mejor no usar un Adapter?",o:["Cuando el servicio pertenece a otra empresa","Cuando el formato de origen es un CSV","Cuando el cliente espera otra interfaz distinta","Cuando es más simple cambiar el servicio"],c:3,e:"Es una clase de más. Si se puede modificar el servicio directamente y es más sencillo, no hace falta adaptar."},
+{t:"Decorator",q:"¿Con qué analogía se explica el Decorator?",o:["Ponerse varias capas de ropa","Pedir un taxi para ir al aeropuerto","Suscribirse a una revista","Cambiar el adaptador de un enchufe"],c:0,e:"Cada prenda añade una función, como abrigo o impermeabilidad, y se puede poner o quitar."},
+{t:"Decorator",q:"¿Qué problema muestra el ejemplo de notificaciones por correo, SMS y Slack?",o:["Los canales ya no pueden enviar mensajes","Explosión combinatoria de subclases","Se pierden los mensajes que son antiguos","El código cliente deja de compilar siempre"],c:1,e:"Una subclase por combinación de canales es inviable. Con decoradores se apilan los canales que se quieran."},
+{t:"Decorator",q:"¿Qué limitación tiene la herencia frente a la composición?",o:["Es dinámica y admite varios padres","Se decide en ejecución y admite un padre","Es estática y solo admite un padre","Solo existe en lenguajes funcionales"],c:2,e:"La herencia se fija al compilar. La composición permite cambiar y combinar objetos en ejecución."},
+{t:"Decorator",q:"¿Cuál es un inconveniente del Decorator?",o:["Impide cambiar el comportamiento en ejecución","Obliga a que todas las clases sean finales","No permite apilar más de dos capas a la vez","Es difícil quitar un envoltorio de la pila"],c:3,e:"Una vez apilados, retirar uno del medio es incómodo, y el resultado puede depender del orden."},
+{t:"Decorator",q:"¿En qué se diferencia el Decorator de la Chain of Responsibility?",o:["Los manejadores pueden cortar la cadena, los decoradores no","Los decoradores pueden cortar la cadena, los manejadores no","Chain of Responsibility no usa ninguna interfaz común","Decorator solo admite un único envoltorio por objeto"],c:0,e:"Tienen estructura parecida. En la cadena un manejador puede detener la petición, y el decorador siempre delega."},
+{t:"Decorator",q:"¿Cómo resume la teoría la diferencia entre Decorator y Strategy?",o:["Decorator cambia las entrañas y Strategy la piel","Decorator cambia la piel y Strategy las entrañas","Los dos cambian solo la piel de cada objeto","Los dos cambian solo las entrañas de cada objeto"],c:1,e:"Decorator envuelve por fuera y Strategy sustituye el algoritmo interno."},
+{t:"Decorator",q:"¿En qué caso es especialmente útil el Decorator?",o:["Cuando solo hay un objeto en todo el programa","Cuando el formato de datos es incompatible","Cuando la clase es final y no admite herencia","Cuando hay que avisar a varios objetos a la vez"],c:2,e:"Si no se puede extender por herencia, se envuelve el objeto con un decorador."},
+{t:"Decorator",q:"¿Quién controla la composición de capas en el Decorator, a diferencia del Proxy?",o:["El propio servicio envuelto","El decorador base","La interfaz común","El cliente"],c:3,e:"En Decorator el cliente apila las capas. El Proxy suele gestionar él mismo el ciclo de vida de su servicio."},
+{t:"Decorator",q:"¿En qué se diferencia el Decorator del Composite?",o:["El decorador tiene un hijo y Composite agrega varios","Composite tiene un solo hijo y Decorator agrega varios","Los dos tienen siempre exactamente un hijo","Los dos agregan los resultados de todos sus hijos"],c:0,e:"Estructuralmente se parecen, pero el decorador añade responsabilidades a un único objeto y el Composite suma resultados de sus hijos."},
+{t:"Observer",q:"¿Con qué analogía se explica el Observer?",o:["La ropa puesta en varias capas","La suscripción a una revista","El adaptador de un enchufe","Un gobierno con un único cargo"],c:1,e:"El editor envía cada número a quien esté suscrito, y cualquiera puede darse de baja."},
+{t:"Observer",q:"¿Qué evita el Observer en el ejemplo del cliente que espera un producto en la tienda?",o:["Que la tienda deje de vender el producto","Que el producto cambie de precio de repente","Visitas inútiles y correos masivos","Que se agote el stock en la tienda física"],c:2,e:"La tienda avisa solo a quien se ha suscrito, sin que el cliente tenga que ir a mirar ni se envíe spam."},
+{t:"Observer",q:"¿Qué inconveniente se señala del Observer?",o:["Solo admite un suscriptor activo en cada momento","No permite que ningún suscriptor se dé de baja","Obliga a que los suscriptores hereden del notificador","Orden no garantizado al avisar a los suscriptores"],c:3,e:"No se debe depender del orden en que reaccionan los observadores."},
+{t:"Observer",q:"¿Qué relación hay entre Mediator y Observer?",o:["Un Mediator suele implementarse con un Observer","Son exactamente el mismo patrón con otro nombre","Mediator impide el uso de interfaces comunes","Observer es una variante creacional de Singleton"],c:0,e:"El mediador actúa como notificador y los componentes se suscriben a él. Se confunden con facilidad."},
+{t:"Observer",q:"¿Qué se hace con la lista de suscriptores si el notificador ya hereda de otra clase?",o:["Se guarda en una variable estática global","Se delega en un objeto auxiliar","Se copia dentro de cada suscriptor","Se elimina y se avisa a mano uno a uno"],c:1,e:"Si no cabe una clase abstracta base, la lista se coloca en un objeto aparte."},
+{t:"Observer",q:"¿Por qué el notificador no depende de las clases concretas de suscriptores?",o:["Porque se crean siempre con reflexión","Porque están todos en el mismo paquete","Porque todos cumplen la misma interfaz","Porque son siempre clases internas anidadas"],c:2,e:"Solo conoce la interfaz con el método de aviso, así que se añaden suscriptores nuevos sin tocarlo."},
+{t:"Observer",q:"¿Con qué otro nombre se conoce el Observer?",o:["Fábrica y producto concreto","Contexto y estrategia asignada","Envoltorio y componente base","Publicación-Suscripción"],c:3,e:"También se le llama Listener o Event-Subscriber."},
+{t:"Observer",q:"¿En qué se diferencia el Observer de la Chain of Responsibility?",o:["La cadena pasa la petición uno a uno, Observer avisa a todos","Observer pasa la petición uno a uno, la cadena avisa a todos","Los dos pasan la petición solo al primer receptor","Los dos avisan solo al último de la lista de receptores"],c:0,e:"En la cadena alguien puede atender la petición y pararla. En Observer todos los suscritos reciben el aviso."},
+{t:"Observer",q:"¿Dónde se usa el Observer de forma muy habitual?",o:["En el cálculo de hashes de contraseñas","En las interfaces gráficas con eventos","En la compilación de clases Java a bytecode","En la lectura de ficheros binarios grandes"],c:1,e:"Un botón notifica a quien se haya suscrito a sus clics, que es justo este patrón."},
+{t:"Strategy",q:"¿Qué problema muestra el ejemplo de la aplicación de navegación?",o:["Los mapas dejan de poder cargarse bien","Las rutas se calculan siempre dos veces","La clase principal crece con cada ruta","El usuario no puede elegir un destino final"],c:2,e:"Cada ruta nueva engorda la clase, cualquier cambio arriesga romper otras y el equipo choca editando el mismo archivo."},
+{t:"Strategy",q:"¿Cuándo supone una sobreingeniería el Strategy?",o:["Cuando hay muchos algoritmos que cambian a menudo","Cuando se necesita cambiar de algoritmo en ejecución","Cuando existe un condicional enorme","Cuando hay pocos algoritmos que casi no cambian"],c:3,e:"Si solo hay dos variantes estables, un if sencillo es más claro que varias clases."},
+{t:"Strategy",q:"¿Qué debe conocer el cliente al usar Strategy?",o:["Las diferencias entre las estrategias","Los campos privados del contexto","El orden interno de la lista de observadores","El formato original del servicio externo"],c:0,e:"El cliente elige la estrategia, así que debe saber en qué se distingue cada una."},
+{t:"Strategy",q:"¿En qué se diferencia el Strategy del Template Method?",o:["Strategy usa herencia y Template Method composición","Template Method usa herencia y Strategy composición","Los dos usan herencia en tiempo de compilación","Los dos usan composición en tiempo de ejecución"],c:1,e:"Template Method es estático a nivel de clase. Strategy permite cambiar de algoritmo en ejecución."},
+{t:"Strategy",q:"¿En qué se diferencia el Strategy del State?",o:["Las estrategias cambian el contexto, los estados no","Los dos cambian siempre el contexto por su propia cuenta","Los estados pueden cambiar el contexto, las estrategias no","Ninguno de los dos usa una interfaz común con el contexto"],c:2,e:"State se puede ver como una extensión de Strategy, donde cada estado decide la siguiente transición."},
+{t:"Strategy",q:"¿En qué se diferencia el Strategy del Command?",o:["Strategy convierte la operación en objeto, Command ofrece variantes","Los dos sirven solo para avisar a observadores suscritos","Los dos sirven solo para crear una instancia única","Command convierte la operación en objeto, Strategy ofrece variantes"],c:3,e:"Command permite encolar, aplazar o registrar historial. Strategy ofrece variantes de un mismo algoritmo."},
+{t:"Strategy",q:"¿Qué puede sustituir a las clases de estrategia en Java moderno?",o:["Una lambda o referencia a método","Un enum con un solo valor fijo","Una clase anotada como Singleton","Un record sin ningún método"],c:0,e:"Si la interfaz tiene un solo método, basta una función en lugar de una clase por algoritmo."},
+{t:"Strategy",q:"¿Cuándo recomienda aplicar Strategy la teoría?",o:["Cuando hay que crear un único objeto global compartido","Cuando un condicional enorme alterna variantes del algoritmo","Cuando hay que adaptar un formato de datos externo","Cuando hay que envolver un objeto con capas de funciones"],c:1,e:"Cada rama del condicional se convierte en una clase y el contexto delega en la elegida."},
+{t:"Strategy",q:"¿Quién escoge la estrategia concreta en el patrón?",o:["El propio contexto, sin que nadie se lo indique","La interfaz de estrategia al compilar","El cliente, que se la pasa al contexto","La estrategia anterior al terminar su trabajo"],c:2,e:"El cliente crea la estrategia y la asigna, normalmente por constructor o con un setter."}
+];
+
+const STORE_KEY = 'patrones-hollywood-test-v1';
+const SKIPPED = -1;
+const $ = s => document.querySelector(s);
+const fmt = n => n.toFixed(2).replace('.', ',');
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const rich = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+const plain = s => s.replace(/`/g, '');
+const isAnswered = v => v !== undefined && v !== SKIPPED;
+function shuffle(a){ a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+let state = null;
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+function load(){ try{ const s = JSON.parse(localStorage.getItem(STORE_KEY)); if(s && ['all','30','20'].includes(s.mode) && Array.isArray(s.order) && s.order.every(i => QUESTIONS[i])) return s; }catch(e){} return null; }
+
+function newState(mode){
+  let ids = shuffle(QUESTIONS.map((_, i) => i));
+  if(mode !== 'all') ids = ids.slice(0, Math.min(+mode, ids.length));
+  const perm = {};
+  ids.forEach(i => perm[i] = shuffle([0,1,2,3]));
+  return {mode, order: ids, perm, ans: {}};
+}
+
+function render(){
+  $('#mode').value = state.mode;
+  const quiz = $('#quiz');
+  quiz.innerHTML = '';
+  state.order.forEach((qi, n) => {
+    const Q = QUESTIONS[qi];
+    const card = document.createElement('article');
+    card.className = 'q'; card.id = 'q' + qi;
+    let html = '<div class="qhead"><span class="num">' + (n+1) + '</span><span class="chip">' + esc(Q.t) + '</span></div>';
+    html += '<div class="qtext">' + rich(Q.q) + '</div>';
+    state.perm[qi].forEach(oi => {
+      html += '<label class="opt" data-o="' + oi + '"><input type="radio" name="r' + qi + '" value="' + oi + '"><span>' + rich(Q.o[oi]) + '</span></label>';
+    });
+    html += '<button type="button" class="skipbtn">⏭️ Dejar sin responder (ver teoría, sin puntuar)</button>';
+    html += '<div class="fb" role="status"></div>';
+    card.innerHTML = html;
+    card.querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => answer(qi, +inp.value)));
+    card.querySelector('.skipbtn').addEventListener('click', () => skip(qi));
+    quiz.appendChild(card);
+    if(state.ans[qi] !== undefined) showFeedback(qi);
+  });
+  updateBar();
+}
+
+function answer(qi, oi){
+  if(state.ans[qi] !== undefined) return;
+  state.ans[qi] = oi; save();
+  showFeedback(qi); updateBar();
+}
+
+function skip(qi){
+  if(state.ans[qi] !== undefined) return;
+  state.ans[qi] = SKIPPED; save();
+  showFeedback(qi); updateBar();
+}
+
+function showFeedback(qi){
+  const Q = QUESTIONS[qi], chosen = state.ans[qi];
+  const card = document.getElementById('q' + qi);
+  const fb = card.querySelector('.fb');
+  card.querySelector('.skipbtn').style.display = 'none';
+  card.querySelectorAll('input').forEach(inp => { inp.disabled = true; inp.checked = (+inp.value === chosen); });
+  if(chosen === SKIPPED){
+    card.classList.add('locked', 'skipped');
+    card.querySelectorAll('.opt').forEach(l => { if(+l.dataset.o === Q.c) l.classList.add('correct'); });
+    fb.className = 'fb show skip';
+    fb.innerHTML = '<div class="verdict">⏭️ Sin responder (no suma ni resta)</div>'
+      + '<div><b>Respuesta correcta:</b> ' + rich(Q.o[Q.c]) + '</div>'
+      + '<div class="theory"><b>Teoría:</b> ' + rich(Q.e) + '</div>';
+    return;
+  }
+  const ok = chosen === Q.c;
+  card.classList.add('locked', ok ? 'ok' : 'ko');
+  card.querySelectorAll('.opt').forEach(l => {
+    const o = +l.dataset.o;
+    if(o === Q.c) l.classList.add('correct');
+    else if(o === chosen) l.classList.add('wrong');
+  });
+  fb.className = 'fb show ' + (ok ? 'ok' : 'ko');
+  fb.innerHTML = ok
+    ? '<div class="verdict">✅ ¡Correcta!</div><div><b>Respuesta:</b> ' + rich(Q.o[Q.c]) + '</div><div class="theory"><b>Teoría:</b> ' + rich(Q.e) + '</div>'
+    : '<div class="verdict">❌ Incorrecta (resta un 33 % del valor de la pregunta)</div>'
+      + '<div><b>Has marcado:</b> ' + rich(Q.o[chosen]) + '</div>'
+      + '<div><b>Respuesta correcta:</b> ' + rich(Q.o[Q.c]) + '</div>'
+      + '<div class="theory"><b>Por qué y teoría:</b> ' + rich(Q.e) + '</div>';
+}
+
+function compute(){
+  const N = state.order.length, v = 10 / N;
+  let ok = 0, ko = 0, skipped = 0;
+  state.order.forEach(qi => {
+    const a = state.ans[qi];
+    if(a === undefined) return;
+    if(a === SKIPPED) skipped++;
+    else if(a === QUESTIONS[qi].c) ok++;
+    else ko++;
+  });
+  const grade = Math.max(0, ok * v - ko * v * 0.33);
+  return {N, v, ok, ko, skipped, blank: N - ok - ko, grade};
+}
+
+function updateBar(){
+  const r = compute();
+  $('#scoreLive').textContent = 'Nota acumulada: ' + fmt(r.grade) + ' / 10';
+  $('#answeredLive').textContent = 'Respondidas: ' + (r.ok + r.ko) + ' / ' + r.N + ' · ✅ ' + r.ok + ' · ❌ ' + r.ko + ' · ⏭️ ' + r.skipped;
+  $('#progressBar').style.width = ((r.ok + r.ko + r.skipped) / r.N * 100) + '%';
+}
+
+const num = (valor, color) => '<span class="n ' + (valor === 0 ? 'cero' : color) + '">' + valor + '</span>';
+
+function finish(){
+  const r = compute();
+  $('#grade').textContent = fmt(r.grade) + ' / 10';
+  $('#stats').innerHTML = '<span>✅ Aciertos: ' + r.ok + '</span><span>❌ Fallos: ' + r.ko + '</span><span>⏭️ Sin responder: ' + r.skipped + '</span><span>⬜ Sin tocar: ' + (r.blank - r.skipped) + '</span><span>Valor por pregunta: ' + fmt(r.v) + '</span><span>Penalización por fallo: ' + fmt(r.v * 0.33) + '</span>';
+  const topics = {};
+  state.order.forEach(qi => {
+    const t = QUESTIONS[qi].t; topics[t] = topics[t] || {n:0, ok:0, ko:0};
+    topics[t].n++; const a = state.ans[qi];
+    if(isAnswered(a)){ if(a === QUESTIONS[qi].c) topics[t].ok++; else topics[t].ko++; }
+  });
+  let tbl = '<tr><th>Tema</th><th>Preguntas</th><th>Aciertos</th><th>Fallos</th><th>Sin puntuar</th></tr>';
+  Object.keys(topics).forEach(t => { const x = topics[t]; tbl += '<tr><td>' + esc(t) + '</td><td>' + x.n + '</td><td>' + num(x.ok, 'verde') + '</td><td>' + num(x.ko, 'rojo') + '</td><td>' + num(x.n - x.ok - x.ko, 'amarillo') + '</td></tr>'; });
+  $('#topicTable').innerHTML = tbl;
+  const lines = [];
+  lines.push('TEST DE PATRONES (HOLLYWOOD) – RESULTADO');
+  lines.push('Nota: ' + fmt(r.grade) + ' / 10 | Aciertos: ' + r.ok + ' | Fallos: ' + r.ko + ' | Sin responder: ' + r.blank + ' | Preguntas: ' + r.N);
+  lines.push('Resumen por tema:');
+  Object.keys(topics).forEach(t => { const x = topics[t]; lines.push('  - ' + t + ': ' + x.ok + '/' + x.n + ' aciertos, ' + x.ko + ' fallos, ' + (x.n - x.ok - x.ko) + ' sin puntuar'); });
+  lines.push('');
+  state.order.forEach((qi, n) => {
+    const Q = QUESTIONS[qi], a = state.ans[qi];
+    const status = !isAnswered(a) ? (a === SKIPPED ? 'SIN RESPONDER (dejada a propósito)' : 'SIN CONTESTAR') : (a === Q.c ? 'CORRECTA' : 'INCORRECTA');
+    lines.push('P' + (n+1) + ' [' + Q.t + '] ' + plain(Q.q));
+    lines.push('   Mi respuesta: ' + (isAnswered(a) ? plain(Q.o[a]) : '(sin responder)') + '  -> ' + status);
+    if(a !== Q.c) lines.push('   Correcta: ' + plain(Q.o[Q.c]));
+  });
+  lines.push('');
+  lines.push('Analiza mis fallos y las preguntas que dejé sin responder, y dime qué patrones y conceptos debo repasar para la defensa.');
+  $('#copyText').value = lines.join('\n');
+  $('#result').style.display = 'block';
+  $('#result').scrollIntoView({behavior:'smooth'});
+}
+
+async function copyText(){
+  const ta = $('#copyText');
+  try{ await navigator.clipboard.writeText(ta.value); $('#copyMsg').textContent = '¡Copiado!'; }
+  catch(e){ ta.select(); try{ document.execCommand('copy'); $('#copyMsg').textContent = '¡Copiado!'; }catch(e2){ $('#copyMsg').textContent = 'Selecciona el texto y cópialo con Ctrl+C'; } }
+  setTimeout(() => $('#copyMsg').textContent = '', 2500);
+}
+
+$('#finish').addEventListener('click', finish);
+$('#copyBtn').addEventListener('click', copyText);
+$('#newAttempt').addEventListener('click', () => {
+  if(Object.keys(state.ans).length && !confirm('Se borrarán las respuestas del intento actual. ¿Empezar uno nuevo?')) return;
+  state = newState($('#mode').value); save(); $('#result').style.display = 'none'; render(); window.scrollTo(0, 0);
+});
+$('#mode').addEventListener('change', () => {
+  if(Object.keys(state.ans).length && !confirm('Cambiar el número de preguntas empieza un intento nuevo. ¿Continuar?')){ $('#mode').value = state.mode; return; }
+  state = newState($('#mode').value); save(); $('#result').style.display = 'none'; render();
+});
+
+const botonSubir = $('#toTop');
+function actualizarBotonSubir(){
+  const primeraPregunta = document.querySelector('#quiz .q');
+  const pasada = primeraPregunta && primeraPregunta.getBoundingClientRect().bottom < 0;
+  botonSubir.classList.toggle('show', !!pasada);
+}
+window.addEventListener('scroll', actualizarBotonSubir, {passive:true});
+botonSubir.addEventListener('click', () => window.scrollTo({top:0, behavior:'smooth'}));
+
+state = load() || newState('all');
+save();
+render();
+actualizarBotonSubir();
+</script>
+</body>
+</html>
